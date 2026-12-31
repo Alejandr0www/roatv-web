@@ -219,10 +219,10 @@ function home() {
     link.href = '#gratis';
     free.querySelector('.rowHead h2').after(link);
   }
-  const local = directVod.active() ? directVod.movies : [];
+  const local = [...recentVod.movies(), ...(directVod.active() ? directVod.movies : [])];
   freeShelf(local);
   filmCatalog.load().then(({ movies }) => {
-    if (movies.length) freeShelf([...movies.slice(0, 14), ...local.slice(0, 4)]);
+    if (movies.length) freeShelf([...local.slice(0, 5), ...movies.slice(0, 12), ...local.slice(5, 8)]);
   });
   shelf('movie', 'recent', 'Estrenos de los últimos 120 días');
   shelf('tv', 'trending', 'Series en tendencia');
@@ -361,6 +361,32 @@ function openPlayer() {
   window.scrollTo(0, 0);
   $('#back').focus({ preventScroll: true });
 }
+function openEmbeddedPlayer(title, frame) {
+  session?.dispose();
+  const player = $('#player');
+  const screen = $('#screen');
+  const status = $('#status');
+  $('#now').textContent = title;
+  $('#back').onclick = goBack;
+  $('#sources').replaceChildren();
+  $('#tracks').replaceChildren();
+  $('#report').textContent = '';
+  for (const id of ['#start', '#next', '#retry']) $(id).hidden = true;
+  player.hidden = false;
+  player.inert = false;
+  player.classList.remove('checking');
+  status.textContent = 'OK Video · Pulsa ▶ dentro del reproductor. Puede tardar en cargar.';
+  session = {
+    dispose() {
+      screen.replaceChildren();
+      player.hidden = true;
+      status.textContent = '';
+      session = null;
+    },
+  };
+  openPlayer();
+  screen.replaceChildren(frame);
+}
 function mountDetail(m, record) {
   if (!main.hidden) {
     returnFocus = document.activeElement;
@@ -414,7 +440,7 @@ function mountDetail(m, record) {
           : '▶︎  Reproducir'
         : names[state];
     play.disabled = ['loading', 'checking'].includes(state);
-    if (!play.isConnected) actions.append(play, favorite(m));
+    if (!play.isConnected) actions.replaceChildren(play, favorite(m));
     while (actions.children.length > 2) actions.lastChild.remove();
     if (point) {
       if (state === 'ready') actions.append(button('Desde el inicio', () => session?.watch(true)));
@@ -463,6 +489,10 @@ function mountDetail(m, record) {
       load: async (signal, renew) => {
         if (m.type === 'vod') return filmCatalog.streams(m);
         if (directVod.find(m.type, m.id)) return directVod.load(m);
+        if (!renew) {
+          const direct = recentVod.load(m);
+          if (direct) return direct;
+        }
         const match = await filmCatalog.forMovie(m);
         if (signal.aborted) throw Error('cancelled');
         if (match && !renew) return filmCatalog.streams(match);
@@ -550,7 +580,30 @@ function mountDetail(m, record) {
     }
     return;
   }
-  if (m.type === 'movie') check();
+  if (recentVod.isExternal(m)) {
+    const externalPlay = button(
+      '▶ Probar en OK Video',
+      () => {
+        const frame = recentVod.embed(m);
+        if (frame) openEmbeddedPlayer(m.title, frame);
+      },
+      'primary',
+    );
+    const internalPlay = button('Buscar otras fuentes', () => {
+      internalPlay.remove();
+      check();
+    });
+    const option = el('div', 'actions');
+    option.append(externalPlay, internalPlay);
+    const note = el(
+      'small',
+      'report',
+      'Reproductor externo · 2 h 30 min · Idioma y versión sin confirmar. El progreso se gestiona fuera de RoaTV.',
+    );
+    actions.before(option, note);
+    actions.append(favorite(m));
+    reopen = () => externalPlay.focus({ preventScroll: true });
+  } else if (m.type === 'movie') check();
   async function load() {
     wait(extras);
     try {
@@ -733,6 +786,8 @@ function settings() {
   }
   filmCatalog.providers.forEach(addProvider);
   addProvider(directVod.provider);
+  addProvider(recentVod.provider);
+  addProvider(recentVod.external);
   get('/playback/providers')
     .then((d) => d.providers.forEach(addProvider))
     .catch(() => box.append(el('small', '', 'No se pudieron consultar las demás fuentes.')));
@@ -816,7 +871,7 @@ async function navigate() {
       return;
     }
     if (!main.children.length) route = null;
-    const local = directVod.find(type, id);
+    const local = recentVod.find(type, id) || directVod.find(type, id);
     if (local) return mountDetail(local, history.state?.record);
     if (history.state?.media) return mountDetail(history.state.media, history.state.record);
     main.hidden = true;

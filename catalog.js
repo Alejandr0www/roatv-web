@@ -258,6 +258,7 @@ const filmCatalog = (() => {
       shown = 0;
     const options = providers.filter(active);
     if (directVod.active()) options.push(directVod.provider);
+    options.push(...[recentVod.provider, recentVod.external].filter(recentVod.enabled));
     filters.append(
       input,
       menu(
@@ -289,7 +290,7 @@ const filmCatalog = (() => {
       batch.forEach((m) => grid.append(card(m)));
       shown += batch.length;
       result.textContent =
-        shown + ' de ' + matches.length + ' títulos · Se comprueba el video al abrir cada ficha.';
+        shown + ' de ' + matches.length + ' títulos · La disponibilidad se comprueba al abrir cada video.';
       bottom.replaceChildren();
       if (shown < matches.length) bottom.append(button('Ver más', next));
       if (!matches.length)
@@ -310,7 +311,11 @@ const filmCatalog = (() => {
           (!source ||
             (m.type === 'vod'
               ? byId.get(m.id)?.streams.some((s) => s.providerId === source)
-              : source === directVod.provider.id)) &&
+              : recentVod.isExternal(m)
+                ? source === recentVod.external.id
+                : recentVod.find(m.type, m.id)
+                  ? source === recentVod.provider.id
+                  : source === directVod.provider.id)) &&
           fold(m.title + ' ' + m.releaseDate).includes(q) &&
           (order !== 'tested' || statuses.get(m.type + ':' + m.id) === 'ready'),
       );
@@ -322,6 +327,8 @@ const filmCatalog = (() => {
     input.oninput = draw;
     async function refresh() {
       notice.replaceChildren();
+      movies = [...recentVod.movies(), ...(directVod.active() ? directVod.movies : [])];
+      draw();
       result.textContent = 'Cargando catálogos…';
       const data = await load();
       if (!container.isConnected) return;
@@ -330,7 +337,7 @@ const filmCatalog = (() => {
           el('small', '', 'Sin conexión con ' + data.failed.join(' y ')),
           button('Reintentar', refresh),
         );
-      movies = [...data.movies, ...(directVod.active() ? directVod.movies : [])].sort(
+      movies = [...recentVod.movies(), ...data.movies, ...(directVod.active() ? directVod.movies : [])].sort(
         (a, b) => Number(year(b)) - Number(year(a)),
       );
       draw();

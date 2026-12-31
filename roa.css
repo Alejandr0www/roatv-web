@@ -517,6 +517,10 @@ footer {
   border-radius: 12px;
   overflow: hidden;
 }
+#screen iframe {
+  border: 0;
+}
+#screen iframe,
 #screen video {
   display: block;
   width: 100%;

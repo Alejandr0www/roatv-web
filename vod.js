@@ -222,3 +222,275 @@ const directVod = (() => {
   }
   return { provider, active, movies, find, load };
 })();
+
+// Only public HTTPS MP4s from rb1223/exmachima @ e6dd21c, matched by release and TMDB ID.
+// Bundle the checked subset so we never ship the mixed playlist or wait for it at startup.
+const recentVod = (() => {
+  const provider = { id: 'exmachima', name: 'Exmachima' };
+  const external = { id: 'ok-video', name: 'OK Video' };
+  const direct = [
+    {
+      id: 1032863,
+      type: 'movie',
+      title: 'La hipótesis del amor',
+      releaseDate: '2026-09-23',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/ylrSdW6fZYwaInYH6WAqvIEnSiV.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/o7Oy9Gbx1CCyaweL8xUhtMW4Puq.jpg',
+      overview:
+        'Basada en el éxito del New York Times, La hipótesis del amor sigue a Olive, una estudiante de doctorado que besa por impulso al profesor más intimidante del departamento, Adam Carlsen. Ambos necesitan fingir que están en una relación y comienzan un experimento de química que podría resultar en amor.',
+      rating: 7.762,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fww1/e7/s8/2/O/p/F/2/OpF2A.aaa.mp4',
+    },
+    {
+      id: 1315772,
+      type: 'movie',
+      title: 'Minions & Monstruos',
+      releaseDate: '2026-06-24',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/uNtBRRLNsCiCcqccv3CMWPx5Xz.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/kkcwhgSFd81QDlXo8ytrpHPQjhy.jpg',
+      overview:
+        'Esta es la historia alocada, ridícula y totalmente verídica de cómo los Minions conquistaron Hollywood, se convirtieron en estrellas de cine, lo perdieron todo, desataron monstruos en el mundo y luego se unieron para intentar salvar al planeta del caos que acababan de crear.',
+      rating: 7.5,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fww1/66/s8/2/e/y/1/O/ey1OA.aaa.mp4',
+    },
+    {
+      id: 1081003,
+      type: 'movie',
+      title: 'Supergirl',
+      releaseDate: '2026-06-24',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/xhei2GX9L2H1eQlrHeFw44VNLd1.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/54KIfdTEzOliHDKx0OkzYGqAICx.jpg',
+      overview:
+        'Mientras celebra su cumpleaños número 21, Kara Zor-El viaja por la galaxia con su perro Krypto, durante el cual conoce a la joven Ruthye Marye Knoll y emprende una "búsqueda asesina de venganza".',
+      rating: 6.608,
+      edition: 'Exmachima',
+      url: 'https://1a-1791.com/video/fwe2/78/s8/2/M/i/h/K/MihKA.aaa.mp4',
+    },
+    {
+      id: 1284465,
+      type: 'movie',
+      title: 'La muerte de Robin Hood',
+      releaseDate: '2026-06-18',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/k1kZXvpVusYQzi56VLuu0AgxTdB.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/lh3BDkmWJh998n4fQcHYcVi7dpm.jpg',
+      overview:
+        'Una cruda reinterpretación de la leyenda de Robin Hood donde un solitario marcado por la batalla, atormentado por su violento pasado, encuentra la redención a través de una mujer enigmática tras una grave herida.',
+      rating: 6.6,
+      edition: 'Exmachima',
+      url: 'https://1a-1791.com/video/fww1/12/s8/2/6/G/_/N/6G_NA.aaa.mp4',
+    },
+    {
+      id: 1084244,
+      type: 'movie',
+      title: 'Toy Story 5',
+      releaseDate: '2026-06-17',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/zkQmhKTszD48vEcjIfwAlqLnGSr.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/qjTqY5coNiz6sVtPng40IzltsoN.jpg',
+      overview:
+        'Cuando Woody logra regresar con Buzz, Jessie y el resto de la pandilla, descubren una nueva amenaza: la tecnología. Un nuevo tiempo de juego para los niños.',
+      rating: 8.177,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fwe2/39/s8/2/O/a/P/C/OaPCA.aaa.mp4',
+    },
+    {
+      id: 1477317,
+      type: 'movie',
+      title: 'Culpa Tuya: Londres',
+      releaseDate: '2026-06-17',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/oeOmayFaiGz6km5vShPpDBQnZf1.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/wQOhbCP6H8bO5ddlXDZT207orew.jpg',
+      overview:
+        'Nick y Noah están empezando aventuras que les cambiarán la vida y que amenazan con separarlos: Nick en los negocios con su padre y Noah comenzando un nuevo capítulo en la Universidad de Oxford. Ahora viviendo vidas separadas y conociendo gente nueva, se ven envueltos en tentaciones, rivalidades y traiciones, y su vínculo se pone a prueba como nunca antes. A medida que los secretos se revelan y las tentaciones aumentan, deben luchar para mantenerse unidos o arriesgarse a perderlo todo.',
+      rating: 7.389,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fww1/17/s8/2/c/F/0/x/cF0xA.aaa.mp4',
+    },
+    {
+      id: 1375646,
+      type: 'movie',
+      title: 'Zona cero',
+      releaseDate: '2026-05-21',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/slNIQVItvsy5CzW4SqSDQCuybag.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/iGViga8sDCET1S6GfwOlAbuhSGQ.jpg',
+      overview:
+        'En una conferencia de biotecnología, un virus de mutación rápida se desata y el recinto queda sellado. Con el contagio en expansión y los infectados evolucionando en formas impredecibles, un grupo de sobrevivientes deberá abrirse paso en un encierro donde cada minuto cambia las reglas.',
+      rating: 8.119,
+      edition: 'Exmachima',
+      url: 'https://grrfff66me7t.objectstorage.sa-saopaulo-1.oci.customer-oci.com/n/grrfff66me7t/b/Cubojoselyn/o/reset%2Fpeliculas%2Fpeliculas2026%2FVer%20Colony%20Online%20Castellano%20Latino%20Subtitulada%20HD%20-%20HDFull.mp4',
+    },
+    {
+      id: 1007757,
+      type: 'movie',
+      title: 'Intercambiados',
+      releaseDate: '2026-05-01',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/cFMqLI43ybVFyarJTnfV9YO9KUC.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/zMwhWailP1WY7sb6AoE6b8ugoy.jpg',
+      overview:
+        'Una pequeña criatura del bosque y un ave majestuosa intercambian cuerpos. Ahora, deben aliarse para sobrevivir a la aventura más salvaje de sus vidas.',
+      rating: 8.802,
+      edition: 'Exmachima',
+      url: 'https://1a-1791.com/video/fww1/a4/s8/2/e/N/-/j/eN-jA.aaa.mp4',
+    },
+    {
+      id: 1127384,
+      type: 'movie',
+      title: 'Impacto mortal',
+      releaseDate: '2026-04-30',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/A0kR1btRg3aa6bphfD9BnB66fL9.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/szKv713FcUXx6hcfdY369vtkmzr.jpg',
+      overview:
+        'Un grupo de pasajeros internacionales en ruta de Los Ángeles a Shanghai se ven obligados a realizar un aterrizaje de emergencia en aguas infestadas de tiburones. Ahora deben superar el frenesí de los tiburones merodeantes.',
+      rating: 7.283,
+      edition: 'Exmachima',
+      url: 'https://1a-1791.com/video/fww1/3a/s8/2/U/o/k/L/UokLA.aaa.mp4',
+    },
+    {
+      id: 1304313,
+      type: 'movie',
+      title: 'La posesión de la momia',
+      releaseDate: '2026-04-15',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/5RhY8eHWzvjw32449pHdUkOeDCN.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/wr8k3DsJvqlFeR3xE1xfIsasNUb.jpg',
+      overview:
+        'La joven hija de un periodista desaparece en el desierto sin dejar rastro. Ocho años después, la familia rota se sorprende cuando ella regresa con ellos, mientras lo que debería ser una reunión alegre se convierte en una pesadilla viviente.',
+      rating: 7.744,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fwe2/4b/s8/2/Q/u/s/q/QusqA.aaa.mp4',
+    },
+    {
+      id: 1084577,
+      type: 'movie',
+      title: 'Bolas arriba',
+      releaseDate: '2026-04-15',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/uVybc3pLqHSoMC73kElu93oJBRQ.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/qE0FswzjACs2kvAycYVS2zcmgec.jpg',
+      overview:
+        'Dos ejecutivos de marketing estadounidenses son despedidos por desaprovechar una oportunidad de patrocinio con un cliente y deciden usar sus entradas gratis para un importante partido de fútbol. Su desenfreno bajo los efectos del alcohol los convierte en perseguidos por todo el país.',
+      rating: 5.7,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fww1/f2/s8/2/e/4/v/m/e4vmA.aaa.mp4',
+    },
+    {
+      id: 687163,
+      type: 'movie',
+      title: 'Proyecto Fin del Mundo',
+      releaseDate: '2026-03-15',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/zpDlbF2dvGKoOQ4aibUa8Z25k1f.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/o8d54pvtPMYQdR5uPSYaMzKZJdB.jpg',
+      overview:
+        'El profesor de ciencias Ryland Grace despierta en una nave espacial a años luz de su hogar sin recordar quién es ni cómo llegó allí. A medida que recupera la memoria, comienza a descubrir su misión: resolver el enigma de la misteriosa sustancia que está causando la extinción del sol.',
+      rating: 8.594,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fwe2/0b/s8/2/m/C/e/c/mCecA.aaa.mp4',
+    },
+    {
+      id: 1510745,
+      type: 'movie',
+      title: '911: Llamada Infernal',
+      releaseDate: '2026-03-12',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/4RLPhr9JUtGIChD0Yh9CdFltuX3.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/qmWypRw88VYp35oTQn0a1sqdZRs.jpg',
+      overview:
+        'Durante una llamada rutinaria por disturbios domésticos, un trágico accidente lleva a dos oficiales de policía a una pesadilla implacable que revela la existencia de un culto aterrador.',
+      rating: 5.959,
+      edition: 'Exmachima',
+      url: 'https://1a-1791.com/video/fwe2/ee/s8/2/o/W/h/N/oWhNA.aaa.mp4',
+    },
+    {
+      id: 1327819,
+      type: 'movie',
+      title: 'Hoppers: Operación castor',
+      releaseDate: '2026-03-04',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/xjtWQ2CL1mpmMNwuU5HeS4Iuwuu.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/u53UYu5XG2hNgWGvs3xGhAVzypl.jpg',
+      overview:
+        'Mabel, una amante de los animales, utiliza una nueva e inteligente tecnología diseñada para "transmitir" la conciencia humana a animales robóticos realistas en un intento de comunicarse con los castores, descubriendo misterios dentro del mundo animal más allá de lo que pudiera haber imaginado.',
+      rating: 8.1,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fww1/d7/s8/2/U/-/z/j/U-zjA.aaa.mp4',
+    },
+    {
+      id: 1359005,
+      type: 'movie',
+      title: 'Sueños galácticos',
+      releaseDate: '2026-02-17',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/yeXvd6Sx5CG5NfYHUiNUQEMh6z7.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/AdsSM2GIlub3dB74ibSnWLJYsT0.jpg',
+      overview:
+        'Ambientada en un futuro cercano, la historia gira en torno al surgimiento de la tecnología de realidad onírica “Good Dreams”, que permite a las personas hacer todo lo que deseen dentro de sus propios sueños creados por ellos mismos. Sin embargo, una crisis provocada por estos sueños comienza a desarrollarse en silencio.',
+      rating: 8.1,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fwe2/35/s8/2/U/f/O/y/UfOyA.aaa.mp4',
+    },
+    {
+      id: 1315303,
+      type: 'movie',
+      title: 'Primate',
+      releaseDate: '2026-01-01',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/sx1OuafE2h0ADOX4gKRA02ki1li.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/9uakM2woks0JV8HKIc4oatIVS88.jpg',
+      overview:
+        'De vuelta de la universidad, Lucy se reúne con su familia, incluyendo a su mascota, el chimpancé Ben. Sin embargo, Ben contrae rabia durante una fiesta en la piscina y se vuelve agresivo.',
+      rating: 6.384,
+      edition: 'Exmachima',
+      url: 'https://hugh.cdn.rumble.cloud/video/fww1/f7/s8/2/U/n/x/Y/UnxYz.aaa.mp4',
+    },
+  ];
+  // tokio14-dot/sagas @ 5ac7091. Only a manually checked ID, never an iframe URL from a playlist.
+  const feature = {
+    id: 1300968,
+    type: 'movie',
+    title: 'Los juegos del hambre: Amanecer en la cosecha',
+    releaseDate: '2026-11-18',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/8K4lZ5oepk3kArMWfQuqSegxSRe.jpg',
+    backdropUrl: 'https://image.tmdb.org/t/p/w1280/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg',
+    overview:
+      'Ambientada décadas antes de los eventos liderados por Katniss y Peeta, la historia sigue a Haymitch Abernathy, el enigmático ganador del 50° Torneo de Los juegos del hambre, en una versión más brutal y decisiva de la competencia. La película también mostrará la primera aparición televisiva de Caesar Flickerman, cuya cobertura transformará para siempre la forma en que Panem vive los Juegos.',
+    rating: 7.597,
+    edition: 'OK Video · externo',
+  };
+  const enabled = (p) => !read('muted', []).includes(p.id);
+  const isExternal = (m) => m.type === 'movie' && Number(m.id) === feature.id && enabled(external);
+  const cards = direct.map(({ url, ...media }) => media);
+  function movies() {
+    return [...(enabled(provider) ? cards : []), ...(enabled(external) ? [feature] : [])];
+  }
+  function find(type, id) {
+    if (type === 'movie') return movies().find((m) => m.id === Number(id));
+  }
+  function load(m) {
+    if (m.type !== 'movie' || !enabled(provider)) return;
+    const item = direct.find((d) => d.id === Number(m.id));
+    if (!item) return;
+    return {
+      providers: [{ ...provider, status: 'ok', count: 1 }],
+      streams: [
+        {
+          providerId: provider.id,
+          providerName: provider.name,
+          title: 'MP4',
+          format: 'MP4',
+          url: item.url,
+          sourceKey: provider.id + ':' + item.id,
+          audioStatus: 'unverified',
+          subtitles: [],
+          catalog: true,
+        },
+      ],
+    };
+  }
+  function embed(m) {
+    if (!isExternal(m)) return;
+    const frame = document.createElement('iframe');
+    frame.title = 'OK Video · ' + feature.title;
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+    frame.allow = 'fullscreen; autoplay; picture-in-picture';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'no-referrer';
+    frame.src = 'https://ok.ru/videoembed/16801363200722';
+    return frame;
+  }
+  return { provider, external, enabled, isExternal, movies, find, load, embed };
+})();
