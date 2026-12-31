@@ -98638,13 +98638,8 @@ j=m.a.d.c.h(0,k)
 i=!1
 p=4
 c={}
-if(b7){b=j
-b=B.b.p(B.tR,b==null?null:b.r)}else b=!1
-if(b){b=j.r==="vidsrc"?"VidSrc":"FrameXTV"
-a=j.r
-a0=j.r
-a1=new A.fv(b,"",j.r==="vidsrc"?"VidSrc":"FrameXTV","Sin confirmar",a0,a,!1,B.jr,null)}else a1=null
-h=a1
+// No reabrir reproductores externos desde el historial.
+h=null
 b=!1
 if(h==null)if(b7){a=j
 if((a==null?null:a.f)!=null){b=j
@@ -98773,7 +98768,7 @@ $1(a){return a.e==this.a.f},
 $S:589}
 A.aws.prototype={
 $1(a){var s=null,r=A.bq(a,B.cw,t.w).w
-return A.lY(!0,A.cP(A.d5(A.c([B.anL,B.anP,new A.aK(B.Pa,new A.hj(B.RV,new A.awm(a),!0,s),s),new A.aK(B.P8,new A.hj(B.RU,new A.awn(a),!1,s),s),A.je(A.q3(new A.awo(a),this.a,t.E_),1,s),new A.aK(B.P1,A.oi(!1,B.ayV,new A.awp(a),s),s)],t.p),B.cA,B.C,B.a3),r.a.b*0.9,s),!1,B.aD,!0)},
+return A.lY(!0,A.cP(A.d5(A.c([B.anL,B.anP,A.je(A.q3(new A.awo(a),this.a,t.E_),1,s),new A.aK(B.P1,A.oi(!1,B.ayV,new A.awp(a),s),s)],t.p),B.cA,B.C,B.a3),r.a.b*0.9,s),!1,B.aD,!0)},
 $S:590}
 A.awm.prototype={
 $0(){return A.di(this.a,!1).iL(B.at_)},
@@ -98820,15 +98815,11 @@ $0(){A.di(this.a,!1).iL(!0)
 return null},
 $S:0}
 A.awu.prototype={
-$1(a){var s,r=this,q=r.c,p=q.f,o=B.b.p(B.tR,p),n=r.b,m=n.a
-if(o){p.toString
-o=m.c
-m=r.d
-s=r.e
-q=new A.AN(o.a,r.a.a,m,s,o.c,p,new A.awi(n,m,s,q),null)}else{p=m.c
+$1(a){var r=this,q=r.c,n=r.b,m=n.a,p=m.c,o
 o=r.e
 m=o!=null?" \xb7 T"+A.m(r.d)+" E"+A.m(o):""
-q=new A.n6(new A.Ss(p.c+m,q.b,q.w,q.x),A.dh(0,0,0,0,r.a.a),!1,!0,new A.awj(n,r.d,o,q),null)}return q},
+q=new A.n6(new A.Ss(p.c+m,q.b,q.w,q.x),A.dh(0,0,0,0,r.a.a),!1,!0,new A.awj(n,r.d,o,q),null)
+return q},
 $S:594}
 A.awi.prototype={
 $2(a,b){var s=this,r=s.a.a,q=s.d.f
@@ -105937,7 +105928,7 @@ B.U5=s([],t.n)
 B.U0=s([],t.a)
 B.tQ=s([],t.ee)
 B.Uc=s([],t._m)
-B.tR=s(["framextv","vidsrc"],t.s)
+
 B.ki=new A.j(0,2)
 B.K5=new A.bF(0.75,B.Z,B.r_,B.ki,1.5)
 B.Uk=s([B.K5],t.sq)
@@ -109109,7 +109100,7 @@ B.OS=new A.ah(0,16,0,0)
 B.azh=new A.aL("Selecciona una temporada para ver sus episodios.",null,B.bO,null,null,null,null,null,null)
 B.anN=new A.aK(B.OS,B.azh,null)
 B.anO=new A.aK(B.mj,B.tw,null)
-B.azg=new A.aL("Idioma y calidad anunciados por el proveedor.",null,B.bO,null,null,null,null,null,null)
+B.azg=new A.aL("Idioma y calidad sin verificar.",null,B.bO,null,null,null,null,null,null)
 B.anP=new A.aK(B.hc,B.azg,null)
 B.ayj=new A.aL("No hay coincidencias en esta p\xe1gina. Prueba otros filtros o contin\xfaa cargando.",null,null,null,null,null,null,null,null)
 B.anQ=new A.aK(B.rC,B.ayj,null)
