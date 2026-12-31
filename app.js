@@ -438,7 +438,8 @@ function mountDetail(m, record) {
       load: async (signal, renew) => {
         const params = season ? { season, episode } : {};
         if (renew) params.transport = 'web';
-        const data = await get('/playback/' + m.type + '/' + m.id + '/streams', params, signal);
+        const remote = get('/playback/' + m.type + '/' + m.id + '/streams', params, signal);
+        const data = await xuper.combine(remote, m, params, signal);
         const muted = read('muted', []);
         const providers = data.providers.filter((p) => !muted.includes(p.id));
         return {
@@ -637,6 +638,7 @@ function settings() {
     }),
     el('h2', '', 'Fuentes configuradas'),
     box,
+    xuper.settings(),
     el(
       'p',
       '',

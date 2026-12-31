@@ -670,3 +670,27 @@ footer {
 .ajustes [aria-pressed='true'] {
   color: var(--accent);
 }
+
+.hydra {
+  max-width: 740px;
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  background: #161b24;
+}
+.hydra h3 {
+  margin: 0;
+}
+.hydra p {
+  margin: 8px 0 16px;
+  color: #c6ccd6;
+}
+.hydra span {
+  flex: 1 1 200px;
+  font-size: 0.92rem;
+  color: var(--quiet);
+}
+.hydra span[data-ok='true'] {
+  color: #a0e7b7;
+}

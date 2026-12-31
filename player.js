@@ -34,7 +34,7 @@ function orderedStreams(streams, previous) {
     );
   }
   return streams
-    .filter((s) => secure(s.url))
+    .filter((s) => secure(s.url) || xuper.isLocal(s))
     .sort((a, b) => score(b) - score(a))
     .filter((s) => {
       if (seen.has(s.url)) return false;
@@ -470,6 +470,7 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
           {
             ok: p.count + (p.count === 1 ? ' enlace' : ' enlaces'),
             unavailable: 'sin respuesta',
+            nomatch: 'sin coincidencia exacta',
             empty:
               p.restrictions?.external && !p.restrictions?.torrent
                 ? 'solo enlaces externos'
