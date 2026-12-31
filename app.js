@@ -42,12 +42,15 @@ const clock = (t) =>
     .join(':');
 async function get(path, params = {}, signal) {
   const u = new URL(api + path);
-  u.search = new URLSearchParams({ region, ...params });
+  u.search = new URLSearchParams(path.startsWith('/tmdb/') ? { region, ...params } : params);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 95000);
   signal?.addEventListener('abort', () => controller.abort(), { once: true });
   try {
-    const response = await fetch(u, { signal: controller.signal });
+    const response = await fetch(u, {
+      signal: controller.signal,
+      cache: path.startsWith('/playback/') ? 'no-store' : 'default',
+    });
     const data = await response.json();
     if (!response.ok && !data.streams) throw Error('Servicio no disponible');
     return data;
@@ -99,7 +102,7 @@ function favorite(m) {
     favorites = saved() ? favorites.filter((f) => !same(m, f)) : [m, ...favorites];
     store('favorites', favorites);
     update();
-    if (detail.open) detail.dataset.refresh = 'true';
+    if (!detail.hidden) detail.dataset.refresh = 'true';
   });
   update();
   return b;
@@ -151,7 +154,7 @@ function hero(target, items, index = 0) {
   ].filter(Boolean);
   const controls = el('div', 'actions');
   controls.append(
-    button('▶︎  Ver opciones', () => showDetail(m), 'primary'),
+    button('Ver ficha', () => showDetail(m), 'primary'),
     favorite(m),
   );
   panel.append(
@@ -309,14 +312,48 @@ function browse(search) {
   if (search) input.focus();
   load();
 }
+let returnFocus,
+  savedScroll = 0,
+  detailFocus,
+  detailScroll = 0,
+  activeItem,
+  reopen;
+history.scrollRestoration = 'manual';
 function showDetail(m, record) {
+  const path = '#ficha/' + m.type + '/' + m.id;
+  history.pushState({ from: location.hash || '#inicio', media: m, record }, '', path);
+  mountDetail(m, record);
+}
+function goBack() {
+  if (history.state?.from) history.back();
+  else location.replace('#inicio');
+}
+function openPlayer() {
+  detailScroll = scrollY;
+  detailFocus = document.activeElement;
+  history.pushState(
+    { from: location.hash || '#inicio' },
+    '',
+    '#ver/' + (activeItem ? identity(activeItem).replace(':', '/') : 'tv'),
+  );
+  main.hidden = detail.hidden = $('header').hidden = $('footer').hidden = true;
+  window.scrollTo(0, 0);
+  $('#back').focus({ preventScroll: true });
+}
+function mountDetail(m, record) {
+  if (!main.hidden) {
+    returnFocus = document.activeElement;
+    savedScroll = scrollY;
+  }
+  main.hidden = true;
+  activeItem = m;
+  detail.hidden = false;
   const pane = el('article'),
-    close = button('×', () => detail.close(), 'close');
-  close.ariaLabel = 'Cerrar ficha';
+    close = button('‹  Volver', goBack, 'close');
   detail.dataset.refresh = '';
-  detail.replaceChildren(pane, close);
-  detail.showModal();
-  close.focus();
+  detail.replaceChildren(pane);
+  window.scrollTo(0, 0);
+  document.title = m.title + ' · RoaTV';
   const previous = record || records.find((r) => same(r.media, m));
   let season = previous?.season,
     episode = previous?.episode;
@@ -327,31 +364,91 @@ function showDetail(m, record) {
     extras = el('div'),
     selectors = el('div', 'actions'),
     actions = el('div', 'actions');
-  const play = button('', () => launch(), 'primary');
+  const info = el('p', 'availability'),
+    report = el('small', 'report');
+  info.setAttribute('role', 'status');
+  let state = 'loading';
+  const play = button(
+    '',
+    () => {
+      if (state === 'empty') return check();
+      if (state === 'more') return session?.more();
+      session?.watch(false);
+    },
+    'primary',
+  );
   function update() {
     const point = records.find(matching);
-    play.textContent = point ? '▶︎  Continuar en ' + clock(point.position) : '▶︎  Reproducir';
-    play.disabled = m.type === 'tv' && !episode;
-    actions.replaceChildren(play, favorite(m));
-    if (point)
+    const names = {
+      loading: 'Consultando fuentes…',
+      checking: 'Comprobando vídeo…',
+      empty: 'Volver a comprobar',
+      more: 'Probar más servidores',
+      gesture: 'Probar vídeo',
+    };
+    play.textContent =
+      state === 'ready'
+        ? point
+          ? '▶︎  Continuar en ' + clock(point.position)
+          : '▶︎  Reproducir'
+        : names[state];
+    play.disabled = ['loading', 'checking'].includes(state);
+    if (!play.isConnected) actions.append(play, favorite(m));
+    while (actions.children.length > 2) actions.lastChild.remove();
+    if (point) {
+      if (state === 'ready') actions.append(button('Desde el inicio', () => session?.watch(true)));
       actions.append(
-        button('Desde el inicio', () => launch(true)),
-        button('Quitar del historial', () => {
-          records = records.filter((r) => !matching(r));
-          store('history', records);
-          detail.dataset.refresh = 'true';
-          update();
-        }),
+        button(
+          'Quitar del historial',
+          () => {
+            records = records.filter((r) => !matching(r));
+            store('history', records);
+            detail.dataset.refresh = 'true';
+            update();
+          },
+          'quiet',
+        ),
       );
+    }
   }
-  function launch(restart = false) {
+  function check() {
+    if (!pane.isConnected || detail.hidden) return;
+    session?.dispose();
+    state = 'loading';
+    report.textContent = '';
+    info.textContent = '';
+    update();
+    if (m.type === 'tv' && !episode) {
+      play.hidden = true;
+      return;
+    }
+    play.hidden = false;
     const point = records.find(matching);
     const suffix = episodeLabel({ season, episode });
-    playSession({
+    const current = playSession({
       title: m.title + '  ' + suffix,
-      position: restart ? 0 : point?.position,
-      load: (signal) =>
-        get('/playback/' + m.type + '/' + m.id + '/streams', season ? { season, episode } : {}, signal),
+      position: point?.position,
+      previous: point?.sourceKey,
+      preview(next, text) {
+        state = next;
+        info.textContent = text;
+        info.dataset.state = next;
+        update();
+      },
+      load: async (signal, renew) => {
+        const params = season ? { season, episode } : {};
+        if (renew) params.transport = 'web';
+        const data = await get('/playback/' + m.type + '/' + m.id + '/streams', params, signal);
+        const muted = read('muted', []);
+        const providers = data.providers.filter((p) => !muted.includes(p.id));
+        return {
+          ...data,
+          providers,
+          streams: data.streams.filter((s) => !muted.includes(s.providerId)),
+          message:
+            !providers.length && muted.length ? 'Revisa las fuentes activas en Preferencias.' : data.message,
+        };
+      },
       save(position, duration, source) {
         if (position < 5 && position < duration - 2) return;
         records = records.filter((r) => !matching(r));
@@ -369,24 +466,32 @@ function showDetail(m, record) {
         store('history', records);
         detail.dataset.refresh = 'true';
       },
-      refresh: update,
+      refresh: check,
     });
+    current.report = (lines) => {
+      report.textContent = lines.join('   /   ');
+    };
+    reopen = check;
   }
-  pane.append(poster(m.backdropUrl || m.posterUrl, 'cover'), body);
+  pane.append(poster(m.backdropUrl || m.posterUrl, 'cover'), close, body);
+  close.focus({ preventScroll: true });
   body.append(
-    el('h2', '', m.title),
+    el('b', 'eyebrow', m.type === 'movie' ? 'PELÍCULA' : 'SERIE'),
+    el('h1', '', m.title),
     el('p', 'meta', [year(m), episodeLabel(previous)].filter(Boolean).join(' · ')),
+    el('p', 'summary', m.overview),
     selectors,
     actions,
-    el('p', '', m.overview),
+    info,
+    report,
     extras,
   );
-  update();
+  if (m.type === 'movie') check();
   async function load() {
     wait(extras);
     try {
-      const d = await get('/tmdb/detail/' + m.type + '/' + m.id);
-      if (!pane.isConnected) return;
+      const d = m.offers && m.genres ? m : await get('/tmdb/detail/' + m.type + '/' + m.id);
+      if (!pane.isConnected || detail.hidden) return;
       pane.querySelector('.meta').textContent = [
         year(m),
         ...(d.genres || []).map((x) => x.name),
@@ -411,7 +516,7 @@ function showDetail(m, record) {
           const wanted = episode,
             id = ++serial;
           episode = null;
-          update();
+          check();
           const list = el('div');
           selectors.replaceChildren(seasonMenu, list);
           wait(list);
@@ -427,19 +532,21 @@ function showDetail(m, record) {
                     episode,
                     (v) => {
                       episode = Number(v);
-                      update();
+                      check();
                     },
                   )
                 : el('small', '', 'Sin episodios'),
             );
-            update();
+            check();
           } catch {
             error(list, episodes);
           }
         }
         episodes();
       }
-      extras.replaceChildren(el('h3', '', 'Dónde verla · ' + region));
+      if (m.type === 'tv' && !d.seasons?.length)
+        selectors.replaceChildren(el('small', '', 'Sin episodios publicados.'));
+      extras.replaceChildren(el('h3', '', 'En otras plataformas · ' + region));
       const kinds = {
         flatrate: 'Suscripción',
         free: 'Gratis',
@@ -452,7 +559,7 @@ function showDetail(m, record) {
         const names = offers.filter((p) => p.kind === kind).map((p) => p.name);
         if (names.length) extras.append(el('p', 'offer', label + ' · ' + names.join(', ')));
       }
-      if (!offers.length) extras.append(el('small', '', 'Sin plataformas confirmadas en esta región.'));
+      if (!offers.length && !secure(d.availabilityUrl)) return extras.replaceChildren();
       if (secure(d.availabilityUrl)) {
         const a = el('a', 'external', 'Ver plataformas en TMDB ↗');
         a.href = d.availabilityUrl;
@@ -542,9 +649,27 @@ function settings() {
     ),
   );
   get('/playback/providers')
-    .then(
-      (d) => (box.textContent = d.providers.map((p) => p.name).join('   ·   ') || 'Sin fuentes configuradas'),
-    )
+    .then((d) => {
+      if (!d.providers.length) box.textContent = 'Sin fuentes configuradas';
+      for (const provider of d.providers) {
+        const b = button('', () => {
+          const muted = read('muted', []);
+          store(
+            'muted',
+            muted.includes(provider.id) ? muted.filter((id) => id !== provider.id) : [...muted, provider.id],
+          );
+          sync();
+        });
+        function sync() {
+          const active = !read('muted', []).includes(provider.id);
+          b.setAttribute('aria-pressed', active);
+          b.textContent = provider.name + ' · ' + (active ? 'Activa' : 'Desactivada');
+        }
+        sync();
+        box.append(b);
+      }
+      box.className = 'actions';
+    })
     .catch(() => error(box, render));
 }
 function render() {
@@ -584,7 +709,7 @@ function render() {
   }
   browse(route === 'buscar');
 }
-detail.onclose = () => {
+function refreshList() {
   if (!detail.dataset.refresh) return;
   if (route === 'lista') render();
   if (route === 'inicio') {
@@ -599,24 +724,67 @@ detail.onclose = () => {
       b.textContent = saved ? '✓ En mi lista' : '＋ Mi lista';
     }
   }
-};
-window.onhashchange = () => {
-  $('#player').close();
-  detail.close();
-  window.scrollTo(0, 0);
-  render();
-};
+}
+let navigation = 0;
+async function navigate() {
+  const serial = ++navigation;
+  const playerOpen = $('header').hidden;
+  session?.dispose();
+  $('header').hidden = $('footer').hidden = false;
+  const match = location.hash.match(/^#(?:ficha|ver)\/(movie|tv)\/(\d+)$/);
+  if (match) {
+    const [, type, id] = match;
+    if (location.hash.startsWith('#ver/'))
+      history.replaceState({ from: '#inicio' }, '', '#ficha/' + type + '/' + id);
+    if (playerOpen && activeItem?.type === type && String(activeItem.id) === id) {
+      detail.hidden = false;
+      reopen?.();
+      window.scrollTo(0, detailScroll);
+      (detailFocus?.disabled ? $('.close') : detailFocus)?.focus({ preventScroll: true });
+      return;
+    }
+    if (!main.children.length) route = null;
+    if (history.state?.media) return mountDetail(history.state.media, history.state.record);
+    main.hidden = true;
+    detail.hidden = false;
+    wait(detail);
+    try {
+      const m = await get('/tmdb/detail/' + type + '/' + id);
+      if (serial === navigation) mountDetail(m);
+    } catch {
+      if (serial === navigation)
+        detail.replaceChildren(button('‹ Volver', goBack), button('Reintentar', navigate));
+    }
+    return;
+  }
+  document.title = 'RoaTV · Cine y series';
+  const restore = activeItem && (location.hash.slice(1) || 'inicio') === route;
+  activeItem = reopen = null;
+  detail.hidden = true;
+  detail.replaceChildren();
+  main.hidden = false;
+  if (restore) {
+    refreshList();
+    window.scrollTo(0, savedScroll);
+    returnFocus?.focus({ preventScroll: true });
+  } else {
+    if (location.hash === '#ver/tv') history.replaceState(null, '', '#tv');
+    window.scrollTo(0, 0);
+    render();
+  }
+}
+window.onhashchange = navigate;
 document.addEventListener('keydown', (event) => {
   const key = event.key,
     current = document.activeElement;
-  const dialog = $('#player').open ? $('#player') : detail.open ? detail : null;
+  const dialog = $('header').hidden ? $('#player') : null;
   if (
     ['Escape', 'GoBack', 'BrowserBack'].includes(key) ||
     (key === 'Backspace' && current.tagName !== 'INPUT')
   ) {
     if (document.fullscreenElement) return;
     event.preventDefault();
-    if (dialog) dialog.close();
+    if (dialog || !detail.hidden) goBack();
     else location.hash = 'inicio';
     return;
   }
@@ -654,4 +822,4 @@ document.addEventListener('keydown', (event) => {
     next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 });
-render();
+navigate();

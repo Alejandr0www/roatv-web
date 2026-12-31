@@ -19,21 +19,75 @@ function language(s) {
   if (s.latinoReported || /latino|latam|es[-_]?(419|mx)|español lat/i.test(name)) return 2;
   return /español|castellano|spanish|\b(esp|spa)\b/i.test(name) ? 1 : 0;
 }
-function priority(s) {
-  const resolution = /2160|4k|uhd/i.test(s.title)
-    ? 3
-    : /1080/i.test(s.title)
-      ? 2
-      : /720/i.test(s.title)
-        ? 1
-        : 0;
-  return language(s) * 10 + (['MP4', 'HLS'].includes(s.format) ? 4 : 0) + resolution;
+// Prefer browser-friendly renditions, then alternate between independent hosts.
+function orderedStreams(streams, previous) {
+  const seen = new Set(),
+    hosts = new Map();
+  function score(s) {
+    const compatible = ['MP4', 'HLS', 'WebM'].includes(s.format);
+    const resolution = /720/.test(s.title) ? 10 : /1080/.test(s.title) ? 2 : /2160|4K/i.test(s.title) ? 0 : 1;
+    return (
+      language(s) * 1000 +
+      (previous && s.sourceKey === previous ? 500 : 0) +
+      (compatible ? 100 : s.format === 'MKV' ? 16 : 15) +
+      resolution
+    );
+  }
+  return streams
+    .filter((s) => secure(s.url))
+    .sort((a, b) => score(b) - score(a))
+    .filter((s) => {
+      if (seen.has(s.url)) return false;
+      seen.add(s.url);
+      return true;
+    })
+    .map((s) => {
+      const id = new URL(s.url).hostname;
+      const n = hosts.get(id) || 0;
+      hosts.set(id, n + 1);
+      return { s, rank: score(s) - Math.min(40, n * 4) };
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .map((x) => x.s);
 }
-
-function playSession({ title, load, position = 0, save, refresh }) {
-  const dialog = $('#player'),
+let session;
+function playSession({ title, load, position = 0, save, refresh, preview, previous }) {
+  session?.dispose();
+  const player = $('#player'),
     status = $('#status'),
     screen = $('#screen');
+  let checking = !!preview,
+    prepared = false,
+    disposed = false,
+    resume,
+    attempts = 0;
+  const knownFailures = new Set();
+  let renewed = false;
+  function feedback(state, text) {
+    if (checking && !disposed) preview(state, text);
+  }
+  const instance = (session = {
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      request?.abort();
+      reset();
+      $('#sources').replaceChildren();
+      next.onclick = retry.onclick = start.onclick = null;
+      player.hidden = true;
+      player.classList.remove('checking');
+      if (session === instance) session = null;
+    },
+    watch(restart) {
+      if (disposed || !resume) return;
+      checking = false;
+      player.inert = false;
+      player.classList.remove('checking');
+      openPlayer();
+      resume(restart);
+    },
+    retry: () => search(),
+  });
   const next = $('#next'),
     retry = $('#retry'),
     start = $('#start');
@@ -42,17 +96,16 @@ function playSession({ title, load, position = 0, save, refresh }) {
     stop,
     request;
   $('#now').textContent = title;
-  $('#back').onclick = () => dialog.close();
-  dialog.onclose = () => {
-    request?.abort();
-    reset();
-    $('#sources').replaceChildren();
-    next.onclick = retry.onclick = start.onclick = null;
-    dialog.onclose = null;
-    refresh?.();
-  };
+  $('#back').onclick = goBack;
+  instance.refresh = refresh;
+  player.hidden = false;
+  player.classList.toggle('checking', checking);
+  player.inert = checking;
+  if (!checking) openPlayer();
   function reset() {
     stop?.();
+    prepared = false;
+    resume = null;
     stop = null;
     start.hidden = true;
     $('#tracks').replaceChildren();
@@ -60,18 +113,99 @@ function playSession({ title, load, position = 0, save, refresh }) {
   }
   function message(text) {
     status.textContent = text;
+    feedback('checking', text);
   }
   function advance() {
     const i = sources.findIndex((_, index) => !tried.has(index));
-    if (i >= 0) return attempt(i);
+    if (checking && i >= 0 && attempts >= 30) {
+      reset();
+      attempts = 0;
+      instance.more = advance;
+      feedback('more', 'Las primeras opciones fallaron. Quedan más servidores por comprobar.');
+      return;
+    }
+    if (i >= 0) {
+      if (checking && sources[i].format !== 'HLS' && !navigator.connection?.saveData) {
+        const batch = sources
+          .map((s, k) => k)
+          .filter(
+            (k) =>
+              !tried.has(k) && sources[k].format !== 'HLS' && language(sources[k]) === language(sources[i]),
+          )
+          .slice(0, 3);
+        if (batch.length > 1) return probeGroup(batch);
+      }
+      return attempt(i);
+    }
+    if (checking && !renewed && sources.length) {
+      renewed = true;
+      return search(true);
+    }
     reset();
     next.hidden = true;
     retry.hidden = false;
     message('Ninguna fuente pudo continuar. Prueba otra opción en la ficha.');
-    retry.focus();
+    if (checking) feedback('empty', 'Ningún enlace inició vídeo en este navegador.');
+    else retry.focus();
   }
-  function attempt(i) {
+  // Reuse the first advancing media element. Cancel slower requests, preserving
+  // untested candidates as backups. The probe never writes to watch history.
+  function probeGroup(indices) {
     reset();
+    const probes = new Map();
+    stop = () => {
+      for (const cancel of probes.values()) cancel();
+      probes.clear();
+    };
+    message(
+      'Comprobando vídeo · ' +
+        (tried.size + 1) +
+        '–' +
+        (tried.size + indices.length) +
+        ' de ' +
+        sources.length,
+    );
+    for (const i of indices) {
+      const v = document.createElement('video');
+      v.muted = v.playsInline = true;
+      v.preload = 'metadata';
+      screen.append(v);
+      const timer = setTimeout(() => finish(false), 14000);
+      function cancel(keep = false) {
+        clearTimeout(timer);
+        v.onerror = v.ontimeupdate = null;
+        v.pause();
+        if (!keep) {
+          v.removeAttribute('src');
+          v.load();
+          v.remove();
+        }
+      }
+      probes.set(i, cancel);
+      function finish(ok, needsGesture = false) {
+        if (!probes.has(i)) return;
+        probes.delete(i);
+        cancel(ok);
+        if (ok) return attempt(i, v);
+        if (needsGesture) return attempt(i);
+        tried.add(i);
+        attempts++;
+        knownFailures.add(i);
+        $('#sources').children[i].dataset.state = 'Falló';
+        if (!probes.size) advance();
+      }
+      v.onerror = () => finish(false);
+      v.ontimeupdate = () => {
+        if (!v.paused && v.readyState >= 2 && v.videoWidth && v.currentTime >= 0.35)
+          finish(!Number.isFinite(v.duration) || v.duration >= 20);
+      };
+      v.src = sources[i].url;
+      v.play().catch((e) => finish(false, e.name === 'NotAllowedError'));
+    }
+  }
+  function attempt(i, verified) {
+    reset();
+    attempts++;
     tried.add(i);
     retry.hidden = true;
     next.hidden = tried.size >= sources.length;
@@ -80,9 +214,11 @@ function playSession({ title, load, position = 0, save, refresh }) {
     for (const b of $('#sources').children) b.removeAttribute('aria-current');
     choice.setAttribute('aria-current', 'true');
     choice.dataset.state = 'Probando';
-    message('Probando ' + s.providerName + ' · ' + (i + 1) + ' de ' + sources.length);
-    const video = document.createElement('video');
+    message('Probando ' + s.providerName + ' · ' + tried.size + ' de ' + sources.length);
+    const video = verified || document.createElement('video');
     video.controls = video.playsInline = true;
+    video.muted = checking;
+    video.preload = 'metadata';
     screen.append(video);
     let active = true,
       timer,
@@ -92,7 +228,7 @@ function playSession({ title, load, position = 0, save, refresh }) {
       initial = 0,
       lastSaved = -1;
     function persist(force) {
-      if (!started || video.seeking || !Number.isFinite(video.duration)) return;
+      if (checking || !started || video.seeking || !Number.isFinite(video.duration)) return;
       position = video.currentTime;
       if (force || Math.abs(position - lastSaved) >= 5) {
         lastSaved = position;
@@ -103,7 +239,7 @@ function playSession({ title, load, position = 0, save, refresh }) {
       active = false;
       clearTimeout(timer);
       persist(true);
-      if (choice.dataset.state !== 'Falló') choice.dataset.state = started ? 'Probada' : 'Sin verificar';
+      if (!knownFailures.has(i)) choice.dataset.state = started ? 'Probada' : 'Sin verificar';
       hls?.destroy();
       video.pause();
       video.removeAttribute('src');
@@ -111,7 +247,8 @@ function playSession({ title, load, position = 0, save, refresh }) {
     };
     function failed() {
       if (!active) return;
-      choice.dataset.state = 'Falló';
+      knownFailures.add(i);
+      choice.dataset.state = video.error?.code === 4 ? 'Formato o acceso incompatible' : 'Falló';
       advance();
     }
     function watchdog() {
@@ -132,13 +269,31 @@ function playSession({ title, load, position = 0, save, refresh }) {
         clearTimeout(timer);
         message('Pulsa Iniciar para reproducir en este dispositivo.');
         start.hidden = false;
-        start.focus();
+        if (checking) feedback('gesture', 'Tu navegador necesita un clic para iniciar el vídeo.');
+        else start.focus();
       });
     }
+    resume = (restart) => {
+      if (!active) return;
+      if (restart) position = 0;
+      if (prepared) hls?.startLoad(position);
+      video.muted = false;
+      if (Number.isFinite(video.duration)) video.currentTime = position < video.duration - 2 ? position : 0;
+      started = false;
+      prepared = false;
+      begin();
+    };
     start.onclick = begin;
     video.onerror = failed;
     video.onloadedmetadata = () => {
-      if (active && !started && position > 0 && position < video.duration - 2 && isFinite(video.duration)) {
+      if (
+        active &&
+        !checking &&
+        !started &&
+        position > 0 &&
+        position < video.duration - 2 &&
+        isFinite(video.duration)
+      ) {
         video.currentTime = position;
       }
     };
@@ -149,10 +304,26 @@ function playSession({ title, load, position = 0, save, refresh }) {
       initial = video.currentTime;
       watchdog();
     };
+    function markReady() {
+      prepared = true;
+      clearTimeout(timer);
+      video.pause();
+      hls?.stopLoad();
+      choice.dataset.state = 'Inicio verificado';
+      const lang = ['Idioma sin confirmar', 'Español indicado', 'Latino indicado'][language(s)];
+      feedback('ready', 'Inicio verificado · ' + s.providerName + ' · ' + lang);
+    }
     video.ontimeupdate = () => {
       if (!active || !playing || video.paused || video.seeking || video.readyState < 2) return;
       if (video.currentTime <= initial + 0.1 || video.videoWidth === 0) return;
       initial = video.currentTime;
+      if (checking) {
+        // Require advancing decoded video. Do not save any progress during the test.
+        if (prepared || video.currentTime < 0.35) return;
+        if (Number.isFinite(video.duration) && video.duration < 20) return failed();
+        markReady();
+        return;
+      }
       if (!started) {
         started = true;
         choice.dataset.state = 'En reproducción';
@@ -162,7 +333,7 @@ function playSession({ title, load, position = 0, save, refresh }) {
       persist(false);
     };
     video.onpause = () => {
-      if (!active || video.error) return;
+      if (!active || video.error || prepared || checking) return;
       playing = false;
       clearTimeout(timer);
       persist(true);
@@ -175,11 +346,13 @@ function playSession({ title, load, position = 0, save, refresh }) {
     };
     video.onended = () => {
       if (!active) return;
+      if (checking) return failed();
       clearTimeout(timer);
       message('Reproducción terminada');
       persist(true);
     };
     const visibility = () => {
+      if (prepared) return;
       if (document.hidden) clearTimeout(timer);
       else if (!video.paused || (!started && start.hidden)) watchdog();
     };
@@ -215,6 +388,7 @@ function playSession({ title, load, position = 0, save, refresh }) {
         })
         .catch(() => {});
     }
+    if (verified) return markReady();
     if (
       s.format === 'HLS' &&
       !video.canPlayType('application/vnd.apple.mpegurl') &&
@@ -268,40 +442,44 @@ function playSession({ title, load, position = 0, save, refresh }) {
       begin();
     }
   }
-  async function search() {
+  async function search(renew = false) {
+    if (!renew) renewed = false;
+    const stale = new Set(renew ? sources.map((s) => s.url) : []);
+    request?.abort();
     reset();
+    knownFailures.clear();
+    attempts = 0;
     tried.clear();
     next.hidden = retry.hidden = true;
     $('#sources').replaceChildren();
     $('#report').textContent = '';
-    message('Consultando fuentes…');
+    message(renew ? 'Buscando enlaces nuevos…' : 'Consultando fuentes…');
     request = new AbortController();
     const { signal } = request;
     try {
-      const data = await load(signal);
-      if (signal.aborted || !dialog.open) return;
-      const seen = new Set();
-      sources = data.streams
-        .filter((s) => secure(s.url))
-        .sort((a, b) => priority(b) - priority(a))
-        .filter((s) => {
-          if (seen.has(s.url)) return false;
-          seen.add(s.url);
-          return true;
-        });
+      const data = await load(signal, renew);
+      if (signal.aborted || disposed) return;
+      sources = orderedStreams(
+        data.streams.filter((s) => !stale.has(s.url)),
+        previous,
+      );
       const reports = (data.providers || []).map(
         (p) =>
           p.name +
           ' · ' +
           {
-            ok: p.count + ' enlaces',
+            ok: p.count + (p.count === 1 ? ' enlace' : ' enlaces'),
             unavailable: 'sin respuesta',
-            empty: 'sin enlaces web',
+            empty:
+              p.restrictions?.external && !p.restrictions?.torrent
+                ? 'solo enlaces externos'
+                : 'sin enlaces web',
             unsupported: 'no compatible',
           }[p.status],
       );
       $('#report').textContent =
         reports.join('   /   ') + (reports.length ? '   ·   El idioma lo indica la fuente.' : '');
+      if (checking) instance.report?.(reports);
       sources.forEach((s, i) => {
         const lang = ['Idioma sin confirmar', 'Español', 'Latino'][language(s)];
         const b = button([s.providerName, lang, s.title || s.format].join(' · '), () => attempt(i), 'choice');
@@ -312,15 +490,23 @@ function playSession({ title, load, position = 0, save, refresh }) {
       else {
         message(data.message || 'Sin enlaces compatibles con la web. Revisa dónde verla en la ficha.');
         retry.hidden = false;
+        feedback(
+          'empty',
+          data.message ||
+            (renew
+              ? 'Ningún enlace inició vídeo en este navegador.'
+              : 'Sin enlaces de vídeo para este navegador.'),
+        );
       }
     } catch {
       if (signal.aborted) return;
       message('No se pudieron consultar las fuentes.');
+      feedback('empty', status.textContent);
       retry.hidden = false;
     }
   }
   next.onclick = advance;
-  retry.onclick = search;
-  dialog.showModal();
+  retry.onclick = () => search();
   search();
+  return instance;
 }

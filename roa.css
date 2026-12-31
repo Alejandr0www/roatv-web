@@ -21,8 +21,8 @@ h3,
 p {
   margin: 0;
 }
-body:has(dialog[open]) {
-  overflow: hidden;
+[hidden] {
+  display: none !important;
 }
 a {
   color: inherit;
@@ -280,8 +280,7 @@ h2 {
 .rowHead h2 {
   margin: 0 auto 0 0;
 }
-.arrow,
-.close {
+.arrow {
   display: grid;
   place-items: center;
   width: 35px;
@@ -401,52 +400,95 @@ footer {
   color: var(--accent);
   padding: 10px;
 }
-dialog {
-  padding: 0;
-  border: 0;
-  border-radius: 20px;
-  background: #151a22;
-  color: inherit;
-  width: min(94vw, 780px);
-  max-height: 93dvh;
-  overscroll-behavior: contain;
+
+#detail {
+  margin-top: -84px;
 }
-dialog::backdrop {
-  background: #03050acf;
-  backdrop-filter: blur(8px);
-}
-.close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: #10131bdd;
-}
-article {
-  position: relative;
+#detail article {
+  min-height: 92vh;
   isolation: isolate;
-  padding-top: clamp(135px, 22vw, 260px);
+  position: relative;
+  padding: 110px var(--pad) 54px;
+  overflow: hidden;
 }
-article .cover,
-article:after {
-  height: clamp(205px, 30vw, 340px);
+#detail article .cover {
+  width: 78%;
+  left: auto;
+  max-height: 96vh;
+  object-position: center 24%;
 }
-article:after {
-  background: linear-gradient(transparent, #151a22 98%);
+#detail article::after {
+  background:
+    linear-gradient(90deg, var(--bg) 22%, rgba(12, 15, 20, 0.83) 43%, transparent 92%),
+    linear-gradient(0deg, var(--bg) 4%, rgba(12, 15, 20, 0.48) 33%, transparent 75%);
+}
+.close,
+.quiet {
+  padding: 8px 0;
+  background: none !important;
+  color: #c4cbd4;
+  font-size: 0.94rem;
+}
+.close:hover,
+.quiet:hover {
+  color: var(--accent);
 }
 .body {
-  padding: 0 5% 30px;
+  padding-top: clamp(42px, 9vh, 140px);
+  max-width: min(740px, 60vw);
 }
-.body h2 {
-  font-size: clamp(1.6rem, 3vw, 2.4rem);
-  line-height: 1.12;
-  margin: 0 0 10px;
+.body h1 {
+  margin: 15px 0 19px;
+  text-wrap: balance;
+  font-size: clamp(2.3rem, 4vw, 4.7rem);
 }
-.body .actions:not(:empty),
+.body .meta {
+  font-weight: 600;
+}
+.body .summary {
+  color: #e0e4e9;
+  line-height: 1.6;
+  margin: 22px 0;
+  max-width: 65ch;
+}
+.body .actions {
+  margin-top: 14px;
+}
+.body .actions .quiet {
+  margin-left: 10px;
+  font-weight: 400;
+}
+.availability {
+  color: #d4d9e1;
+  font-size: 0.98rem;
+  margin-top: 18px;
+}
+.availability[data-state='ready'] {
+  color: #a0e7b7;
+}
+.availability[data-state='checking']:before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 100%;
+  border: 2px solid #4b5361;
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+  margin-right: 10px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.report {
+  margin-top: 6px;
+}
 .body h3 {
-  margin: 18px 0;
-}
-.body p:not(.meta) {
-  color: #d0d4de;
+  border-top: 1px solid #ffffff22;
+  padding-top: 22px;
+  margin: 26px 0 9px;
 }
 .offer {
   margin: 6px 0;
@@ -457,7 +499,8 @@ article:after {
   margin: 14px 0;
 }
 #player {
-  width: min(96vw, 1150px);
+  width: 100%;
+  min-height: 100dvh;
   padding: 16px 3%;
   background: #10141b;
 }
@@ -477,7 +520,7 @@ article:after {
 #screen video {
   display: block;
   width: 100%;
-  height: min(54vh, 51vw);
+  height: min(75dvh, 52vw);
   background: #000;
 }
 #sources {
@@ -575,7 +618,55 @@ article:after {
   .bar {
     gap: 6px;
   }
-  #player {
-    max-width: 98vw;
+
+  #detail {
+    margin-top: -112px;
   }
+  #detail article {
+    padding-top: 120px;
+  }
+  #detail article .cover {
+    width: 100%;
+    height: 460px;
+  }
+  #detail article::after {
+    background: linear-gradient(0deg, var(--bg) 1%, #0c0f14a1 33%, transparent 62%, #0c0f14d9 96%);
+    height: 461px;
+  }
+  .body {
+    max-width: 100%;
+    padding-top: 146px;
+  }
+  .body h1 {
+    font-size: 2.15rem;
+  }
+  .body .summary {
+    margin: 15px 0;
+  }
+  .body .actions .quiet {
+    margin-left: 0;
+  }
+}
+
+#player.checking {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+}
+#player.checking :not(#screen, video) {
+  display: none;
+}
+#player.checking video {
+  width: 1px;
+  height: 1px;
+}
+.ajustes [aria-pressed='true'] {
+  color: var(--accent);
 }

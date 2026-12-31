@@ -8,10 +8,10 @@
     <title>RoaTV · Cine y series</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="roa.svg" />
-    <link rel="stylesheet" href="roa.css" />
+    <link rel="stylesheet" href="roa.css?v=21" />
     <script defer src="hls.min.js"></script>
-    <script defer src="player.js"></script>
-    <script defer src="app.js"></script>
+    <script defer src="player.js?v=21"></script>
+    <script defer src="app.js?v=21"></script>
   </head>
   <body>
     <header>
@@ -28,13 +28,8 @@
       <a href="#ajustes" aria-label="Preferencias" id="country"></a>
     </header>
     <main></main>
-    <footer>
-      RoaTV · Catálogo de TMDB · Disponibilidad por JustWatch<br />
-      Este producto usa la API de TMDB, sin respaldo ni certificación de TMDB. &nbsp;
-      <a href="clasica.html">Versión clásica</a>
-    </footer>
-    <dialog id="detail" aria-label="Ficha del título"></dialog>
-    <dialog id="player" aria-label="Reproductor">
+    <section id="detail" hidden aria-label="Ficha del título"></section>
+    <section hidden id="player" aria-label="Reproductor">
       <div class="bar"><button id="back">‹ Volver</button><strong id="now"></strong></div>
       <div id="screen"></div>
       <div class="bar">
@@ -46,6 +41,11 @@
       <div id="tracks"></div>
       <div id="sources"></div>
       <p id="report"></p>
-    </dialog>
+    </section>
+    <footer>
+      RoaTV · Catálogo de TMDB · Disponibilidad por JustWatch<br />
+      Este producto usa la API de TMDB, sin respaldo ni certificación de TMDB. &nbsp;
+      <a href="clasica.html">Versión clásica</a>
+    </footer>
   </body>
 </html>
