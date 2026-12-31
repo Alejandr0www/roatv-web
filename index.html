@@ -1,46 +1,51 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
-  <base href="/">
-
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="RoaTV: tu espacio para descubrir películas, series y emisiones en vivo.">
-
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="RoaTV">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/svg+xml" href="roa.svg"/>
-
-  <title>RoaTV</title>
-  <link rel="manifest" href="manifest.json">
-</head>
-<body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
-</body>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0c0f14" />
+    <meta name="referrer" content="no-referrer" />
+    <title>RoaTV · Cine y series</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="roa.svg" />
+    <link rel="stylesheet" href="roa.css" />
+    <script defer src="hls.min.js"></script>
+    <script defer src="player.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="#inicio" class="brand"><i></i>Roa<span>TV</span></a>
+      <nav>
+        <a href="#inicio">Inicio</a><a href="#peliculas">Películas</a><a href="#series">Series</a>
+        <a href="#tv">TV en vivo</a><a href="#lista">Mi lista</a>
+      </nav>
+      <a href="#buscar" aria-label="Buscar" class="icon"
+        ><svg viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" /></svg
+      ></a>
+      <a href="#ajustes" aria-label="Preferencias" id="country"></a>
+    </header>
+    <main></main>
+    <footer>
+      RoaTV · Catálogo de TMDB · Disponibilidad por JustWatch<br />
+      Este producto usa la API de TMDB, sin respaldo ni certificación de TMDB. &nbsp;
+      <a href="clasica.html">Versión clásica</a>
+    </footer>
+    <dialog id="detail" aria-label="Ficha del título"></dialog>
+    <dialog id="player" aria-label="Reproductor">
+      <div class="bar"><button id="back">‹ Volver</button><strong id="now"></strong></div>
+      <div id="screen"></div>
+      <div class="bar">
+        <span id="status" role="status"></span>
+        <button id="start" class="primary" hidden>▶ Iniciar</button>
+        <button id="next">Siguiente fuente</button>
+        <button id="retry" hidden>Volver a consultar</button>
+      </div>
+      <div id="tracks"></div>
+      <div id="sources"></div>
+      <p id="report"></p>
+    </dialog>
+  </body>
 </html>
