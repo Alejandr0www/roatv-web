@@ -15,6 +15,7 @@ function secure(url) {
   }
 }
 function language(s) {
+  if (s.providerId === 'dearbulut-vod') return s.reportedSpanish ? 1 : 0;
   const name = s.title || '';
   if (s.latinoReported || /latino|latam|es[-_]?(419|mx)|español lat/i.test(name)) return 2;
   return /español|castellano|spanish|\b(esp|spa)\b/i.test(name) ? 1 : 0;
@@ -253,7 +254,8 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
     }
     function watchdog() {
       clearTimeout(timer);
-      if (!video.ended && !document.hidden) timer = setTimeout(failed, started ? 20000 : 15000);
+      if (!video.ended && !document.hidden)
+        timer = setTimeout(failed, s.providerId === 'dearbulut-vod' ? 55000 : started ? 20000 : 15000);
     }
     function begin() {
       if (!active) return;
@@ -310,7 +312,10 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
       video.pause();
       hls?.stopLoad();
       choice.dataset.state = 'Inicio verificado';
-      const lang = ['Idioma sin confirmar', 'Español indicado', 'Latino indicado'][language(s)];
+      const lang =
+        s.providerId === 'dearbulut-vod'
+          ? s.title
+          : ['Idioma sin confirmar', 'Español indicado', 'Latino indicado'][language(s)];
       feedback('ready', 'Inicio verificado · ' + s.providerName + ' · ' + lang);
     }
     video.ontimeupdate = () => {
@@ -483,7 +488,11 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
       if (checking) instance.report?.(reports);
       sources.forEach((s, i) => {
         const lang = ['Idioma sin confirmar', 'Español', 'Latino'][language(s)];
-        const b = button([s.providerName, lang, s.title || s.format].join(' · '), () => attempt(i), 'choice');
+        const label =
+          s.providerId === 'dearbulut-vod'
+            ? [s.providerName, s.title, s.format]
+            : [s.providerName, lang, s.title || s.format];
+        const b = button(label.join(' · '), () => attempt(i), 'choice');
         b.dataset.state = 'Sin verificar';
         $('#sources').append(b);
       });

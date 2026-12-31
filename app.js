@@ -120,7 +120,7 @@ function card(m, record, rank) {
   }
   const meta = record
     ? [episodeLabel(record), clock(record.position)]
-    : [year(m), m.type === 'movie' ? 'Película' : 'Serie'];
+    : [year(m), m.edition || (m.type === 'movie' ? 'Película' : 'Serie')];
   b.append(frame, el('strong', '', m.title), el('small', '', meta.filter(Boolean).join(' · ')));
   return b;
 }
@@ -203,6 +203,14 @@ function home() {
     load();
   }
   shelf('movie', 'trending', 'Top 10 de la semana', trends);
+  if (directVod.active()) {
+    const free = el('section');
+    main.append(free);
+    row(free, 'Cine gratis', directVod.movies);
+    const link = el('a', 'external', 'Ver todo');
+    link.href = '#gratis';
+    free.querySelector('.rowHead h2').after(link);
+  }
   shelf('movie', 'recent', 'Estrenos de los últimos 120 días');
   shelf('tv', 'trending', 'Series en tendencia');
   shelf('movie', 'top_rated', 'Las mejor valoradas');
@@ -436,6 +444,7 @@ function mountDetail(m, record) {
         update();
       },
       load: async (signal, renew) => {
+        if (directVod.find(m.type, m.id)) return directVod.load(m);
         const params = season ? { season, episode } : {};
         if (renew) params.transport = 'web';
         const remote = get('/playback/' + m.type + '/' + m.id + '/streams', params, signal);
@@ -477,7 +486,15 @@ function mountDetail(m, record) {
   pane.append(poster(m.backdropUrl || m.posterUrl, 'cover'), close, body);
   close.focus({ preventScroll: true });
   body.append(
-    el('b', 'eyebrow', m.type === 'movie' ? 'PELÍCULA' : 'SERIE'),
+    el(
+      'b',
+      'eyebrow',
+      directVod.find(m.type, m.id)
+        ? 'CINE GRATIS · ' + directVod.find(m.type, m.id).edition
+        : m.type === 'movie'
+          ? 'PELÍCULA'
+          : 'SERIE',
+    ),
     el('h1', '', m.title),
     el('p', 'meta', [year(m), episodeLabel(previous)].filter(Boolean).join(' · ')),
     el('p', 'summary', m.overview),
@@ -650,29 +667,28 @@ function settings() {
       'Usa las flechas para navegar, Enter para elegir y Esc para volver. Las listas y el progreso se guardan en este dispositivo.',
     ),
   );
+  box.className = 'actions';
+  function addProvider(provider) {
+    const b = button('', () => {
+      const muted = read('muted', []);
+      store(
+        'muted',
+        muted.includes(provider.id) ? muted.filter((id) => id !== provider.id) : [...muted, provider.id],
+      );
+      sync();
+    });
+    function sync() {
+      const active = !read('muted', []).includes(provider.id);
+      b.setAttribute('aria-pressed', active);
+      b.textContent = provider.name + ' · ' + (active ? 'Activa' : 'Desactivada');
+    }
+    sync();
+    box.append(b);
+  }
+  addProvider(directVod.provider);
   get('/playback/providers')
-    .then((d) => {
-      if (!d.providers.length) box.textContent = 'Sin fuentes configuradas';
-      for (const provider of d.providers) {
-        const b = button('', () => {
-          const muted = read('muted', []);
-          store(
-            'muted',
-            muted.includes(provider.id) ? muted.filter((id) => id !== provider.id) : [...muted, provider.id],
-          );
-          sync();
-        });
-        function sync() {
-          const active = !read('muted', []).includes(provider.id);
-          b.setAttribute('aria-pressed', active);
-          b.textContent = provider.name + ' · ' + (active ? 'Activa' : 'Desactivada');
-        }
-        sync();
-        box.append(b);
-      }
-      box.className = 'actions';
-    })
-    .catch(() => error(box, render));
+    .then((d) => d.providers.forEach(addProvider))
+    .catch(() => box.append(el('small', '', 'No se pudieron consultar las demás fuentes.')));
 }
 function render() {
   const names = {
@@ -682,6 +698,7 @@ function render() {
     lista: 'Mi lista',
     buscar: 'Buscar',
     ajustes: 'Preferencias',
+    gratis: 'Cine gratis',
   };
   const requested = location.hash.slice(1);
   route = Object.hasOwn(names, requested) ? requested : 'inicio';
@@ -694,6 +711,17 @@ function render() {
   if (route === 'inicio') return home();
   main.append(el('h1', '', names[route]));
   if (route === 'ajustes') return settings();
+  if (route === 'gratis') {
+    if (!directVod.active()) {
+      main.append(el('p', '', 'Activa Dearbulut VOD en Preferencias para ver esta selección.'));
+      return;
+    }
+    main.append(el('p', '', 'Dearbulut VOD · Sin cuenta. El idioma indicado corresponde a cada versión.'));
+    const grid = el('div', 'grid');
+    directVod.movies.forEach((m) => grid.append(card(m)));
+    main.append(grid);
+    return;
+  }
   if (route === 'tv') {
     const box = el('div');
     main.append(box);
@@ -746,6 +774,8 @@ async function navigate() {
       return;
     }
     if (!main.children.length) route = null;
+    const local = directVod.find(type, id);
+    if (local) return mountDetail(local, history.state?.record);
     if (history.state?.media) return mountDetail(history.state.media, history.state.record);
     main.hidden = true;
     detail.hidden = false;
