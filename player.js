@@ -52,7 +52,7 @@ function orderedStreams(streams, previous) {
     .map((x) => x.s);
 }
 let session;
-function playSession({ title, load, position = 0, save, refresh, preview, previous }) {
+function playSession({ title, load, position = 0, save, refresh, preview, previous, played }) {
   session?.dispose();
   const player = $('#player'),
     status = $('#status'),
@@ -171,7 +171,7 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
       v.muted = v.playsInline = true;
       v.preload = 'metadata';
       screen.append(v);
-      const timer = setTimeout(() => finish(false), 14000);
+      const timer = setTimeout(() => finish(false), sources[i].catalog ? 75000 : 14000);
       function cancel(keep = false) {
         clearTimeout(timer);
         v.onerror = v.ontimeupdate = null;
@@ -255,7 +255,10 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
     function watchdog() {
       clearTimeout(timer);
       if (!video.ended && !document.hidden)
-        timer = setTimeout(failed, s.providerId === 'dearbulut-vod' ? 55000 : started ? 20000 : 15000);
+        timer = setTimeout(
+          failed,
+          s.catalog || s.providerId === 'dearbulut-vod' ? 75000 : started ? 20000 : 15000,
+        );
     }
     function begin() {
       if (!active) return;
@@ -286,6 +289,18 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
       begin();
     };
     start.onclick = begin;
+    // A mobile browser can suspend a muted preview when it is off screen.
+    // Keep a real user gesture available without claiming playback succeeded.
+    const offerStart = setTimeout(() => {
+      if (checking && active && !prepared && (s.catalog || s.providerId === 'dearbulut-vod')) {
+        feedback('gesture', 'Este servidor tarda en responder. Puedes probar el video manualmente.');
+      }
+    }, 9000);
+    const release = stop;
+    stop = () => {
+      clearTimeout(offerStart);
+      release();
+    };
     video.onerror = failed;
     video.onloadedmetadata = () => {
       if (
@@ -331,6 +346,7 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
       }
       if (!started) {
         started = true;
+        played?.();
         choice.dataset.state = 'En reproducción';
         message('Reproduciendo · ' + s.providerName);
       }

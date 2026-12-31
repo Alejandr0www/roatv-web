@@ -110,6 +110,12 @@ function favorite(m) {
 function card(m, record, rank) {
   const b = button('', () => showDetail(m, record), 'card');
   const frame = el('div', 'frame');
+  if (m.type === 'vod') {
+    const fallback = el('span', 'poster-label', m.title);
+    fallback.style.setProperty('--poster-hue', String(m.id % 360));
+    fallback.setAttribute('aria-hidden', 'true');
+    frame.append(fallback);
+  }
   frame.append(poster(m.posterUrl));
   if (rank) frame.append(el('b', 'rank', rank));
   if (record) {
@@ -122,6 +128,7 @@ function card(m, record, rank) {
     ? [episodeLabel(record), clock(record.position)]
     : [year(m), m.edition || (m.type === 'movie' ? 'Película' : 'Serie')];
   b.append(frame, el('strong', '', m.title), el('small', '', meta.filter(Boolean).join(' · ')));
+  if (m.type === 'vod' || m.edition) filmCatalog.decorate(b, m);
   return b;
 }
 function row(target, label, items, mode = '') {
@@ -203,14 +210,20 @@ function home() {
     load();
   }
   shelf('movie', 'trending', 'Top 10 de la semana', trends);
-  if (directVod.active()) {
-    const free = el('section');
-    main.append(free);
-    row(free, 'Cine gratis', directVod.movies);
+  const free = el('section');
+  main.append(free);
+  function freeShelf(items) {
+    if (!free.isConnected || !items.length) return;
+    row(free, 'Cine gratis', items);
     const link = el('a', 'external', 'Ver todo');
     link.href = '#gratis';
     free.querySelector('.rowHead h2').after(link);
   }
+  const local = directVod.active() ? directVod.movies : [];
+  freeShelf(local);
+  filmCatalog.load().then(({ movies }) => {
+    if (movies.length) freeShelf([...movies.slice(0, 14), ...local.slice(0, 4)]);
+  });
   shelf('movie', 'recent', 'Estrenos de los últimos 120 días');
   shelf('tv', 'trending', 'Series en tendencia');
   shelf('movie', 'top_rated', 'Las mejor valoradas');
@@ -437,14 +450,22 @@ function mountDetail(m, record) {
       title: m.title + '  ' + suffix,
       position: point?.position,
       previous: point?.sourceKey,
+      played() {
+        filmCatalog.setStatus(m, 'ready');
+      },
       preview(next, text) {
         state = next;
+        filmCatalog.setStatus(m, next);
         info.textContent = text;
         info.dataset.state = next;
         update();
       },
       load: async (signal, renew) => {
+        if (m.type === 'vod') return filmCatalog.streams(m);
         if (directVod.find(m.type, m.id)) return directVod.load(m);
+        const match = await filmCatalog.forMovie(m);
+        if (signal.aborted) throw Error('cancelled');
+        if (match && !renew) return filmCatalog.streams(match);
         const params = season ? { season, episode } : {};
         if (renew) params.transport = 'web';
         const remote = get('/playback/' + m.type + '/' + m.id + '/streams', params, signal);
@@ -489,11 +510,13 @@ function mountDetail(m, record) {
     el(
       'b',
       'eyebrow',
-      directVod.find(m.type, m.id)
-        ? 'CINE GRATIS · ' + directVod.find(m.type, m.id).edition
-        : m.type === 'movie'
-          ? 'PELÍCULA'
-          : 'SERIE',
+      m.type === 'vod'
+        ? 'CINE GRATIS · ' + m.edition
+        : directVod.find(m.type, m.id)
+          ? 'CINE GRATIS · ' + directVod.find(m.type, m.id).edition
+          : m.type === 'movie'
+            ? 'PELÍCULA'
+            : 'SERIE',
     ),
     el('h1', '', m.title),
     el('p', 'meta', [year(m), episodeLabel(previous)].filter(Boolean).join(' · ')),
@@ -504,6 +527,29 @@ function mountDetail(m, record) {
     report,
     extras,
   );
+  if (m.type === 'vod') {
+    check();
+    if (m.tmdbId) {
+      get('/tmdb/detail/movie/' + m.tmdbId)
+        .then((d) => {
+          if (!pane.isConnected || detail.hidden) return;
+          pane.querySelector('.summary').textContent = d.overview || '';
+          pane.querySelector('.meta').textContent = [
+            year(m),
+            ...(d.genres || []).map((g) => g.name),
+            d.runtime ? d.runtime + ' min' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          if (secure(d.backdropUrl)) {
+            const cover = poster(d.backdropUrl, 'cover');
+            cover.onload = () => pane.querySelector('.cover')?.replaceWith(cover);
+          }
+        })
+        .catch(() => {});
+    }
+    return;
+  }
   if (m.type === 'movie') check();
   async function load() {
     wait(extras);
@@ -685,6 +731,7 @@ function settings() {
     sync();
     box.append(b);
   }
+  filmCatalog.providers.forEach(addProvider);
   addProvider(directVod.provider);
   get('/playback/providers')
     .then((d) => d.providers.forEach(addProvider))
@@ -712,14 +759,9 @@ function render() {
   main.append(el('h1', '', names[route]));
   if (route === 'ajustes') return settings();
   if (route === 'gratis') {
-    if (!directVod.active()) {
-      main.append(el('p', '', 'Activa Dearbulut VOD en Preferencias para ver esta selección.'));
-      return;
-    }
-    main.append(el('p', '', 'Dearbulut VOD · Sin cuenta. El idioma indicado corresponde a cada versión.'));
-    const grid = el('div', 'grid');
-    directVod.movies.forEach((m) => grid.append(card(m)));
-    main.append(grid);
+    const box = el('section', 'free-catalog');
+    main.append(box);
+    filmCatalog.view(box);
     return;
   }
   if (route === 'tv') {
@@ -761,7 +803,7 @@ async function navigate() {
   const playerOpen = $('header').hidden;
   session?.dispose();
   $('header').hidden = $('footer').hidden = false;
-  const match = location.hash.match(/^#(?:ficha|ver)\/(movie|tv)\/(\d+)$/);
+  const match = location.hash.match(/^#(?:ficha|ver)\/(movie|tv|vod)\/(\d+)$/);
   if (match) {
     const [, type, id] = match;
     if (location.hash.startsWith('#ver/'))
@@ -781,6 +823,22 @@ async function navigate() {
     detail.hidden = false;
     wait(detail);
     try {
+      if (type === 'vod') {
+        await filmCatalog.load();
+        if (serial !== navigation) return;
+        const entry = filmCatalog.find(id);
+        if (!entry) {
+          const all = el('a', 'external', 'Ir a Cine gratis');
+          all.href = '#gratis';
+          detail.replaceChildren(
+            el('p', '', 'Este título no está en las fuentes activas.'),
+            all,
+            button('Reintentar', navigate),
+          );
+          return;
+        }
+        return mountDetail(entry);
+      }
       const m = await get('/tmdb/detail/' + type + '/' + id);
       if (serial === navigation) mountDetail(m);
     } catch {

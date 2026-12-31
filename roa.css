@@ -694,3 +694,36 @@ footer {
 .hydra span[data-ok='true'] {
   color: #a0e7b7;
 }
+
+.free-catalog {
+  margin-top: 22px;
+}
+.catalog-count {
+  margin-top: 16px;
+  color: #bbc3d0;
+  font-size: 0.94rem;
+}
+.free-catalog .actions:not(:empty) + .actions:not(:empty) {
+  margin-top: 12px;
+}
+.poster-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  padding: 12%;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse at 80% 0%, hsl(var(--poster-hue) 32% 35%), transparent 80%), #1a2030;
+  font-size: clamp(0.9rem, 1.4vw, 1.4rem);
+  line-height: 1.18;
+}
+.poster-label + img {
+  position: relative;
+}
+.card[data-check="ready"] small {
+  color: #a0e7b7;
+}
+.card[data-check="empty"] small {
+  color: var(--accent);
+}
