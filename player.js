@@ -146,7 +146,8 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
     next.hidden = true;
     retry.hidden = false;
     message('Ninguna fuente pudo continuar. Prueba otra opción en la ficha.');
-    if (checking) feedback('empty', 'Ningún enlace inició vídeo en este navegador.');
+    if (checking)
+      feedback('empty', 'Se encontraron enlaces, pero ninguno inició el video en este navegador.');
     else retry.focus();
   }
   // Reuse the first advancing media element. Cancel slower requests, preserving
@@ -489,7 +490,7 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
           p.name +
           ' · ' +
           {
-            ok: p.count + (p.count === 1 ? ' enlace' : ' enlaces'),
+            ok: p.count + (p.count === 1 ? ' enlace encontrado' : ' enlaces encontrados'),
             unavailable: 'sin respuesta',
             nomatch: 'sin coincidencia exacta',
             empty:
@@ -520,7 +521,7 @@ function playSession({ title, load, position = 0, save, refresh, preview, previo
           'empty',
           data.message ||
             (renew
-              ? 'Ningún enlace inició vídeo en este navegador.'
+              ? 'Se encontraron enlaces, pero ninguno inició el video en este navegador.'
               : 'Sin enlaces de vídeo para este navegador.'),
         );
       }

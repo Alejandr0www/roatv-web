@@ -438,7 +438,8 @@ const recentVod = (() => {
       url: 'https://hugh.cdn.rumble.cloud/video/fww1/f7/s8/2/U/n/x/Y/UnxYz.aaa.mp4',
     },
   ];
-  // tokio14-dot/sagas @ 5ac7091. Only a manually checked ID, never an iframe URL from a playlist.
+  // Public player IDs reviewed separately from the metadata. Never trust an iframe URL from a playlist or history.
+  // tokio14-dot/sagas and tokio14-dot/prrr (EXTRENOS).
   const feature = {
     id: 1300968,
     type: 'movie',
@@ -451,11 +452,49 @@ const recentVod = (() => {
     rating: 7.597,
     edition: 'OK Video · externo',
   };
+  const features = [
+    feature,
+    {
+      id: 1423191,
+      type: 'movie',
+      title: 'Resident Evil: Noche cero',
+      releaseDate: '2026-09-16',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/hSfOgxhZu604ZGd2nMYp3EDh6nD.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/3icyRAqgakNcQn6aDVz9libFmBA.jpg',
+      overview:
+        'Un desafortunado mensajero, encargado de entregar un paquete a un hospital remoto, se ve atrapado en medio de un brote y debe luchar contra hordas de criaturas mutantes para sobrevivir.',
+      rating: 7.493,
+      edition: 'OK Video · externo',
+    },
+    {
+      id: 969681,
+      type: 'movie',
+      title: 'Spider-Man: Un nuevo día',
+      releaseDate: '2026-07-29',
+      posterUrl: 'https://image.tmdb.org/t/p/w500/fBFjaDWfNslvrs6bJjknmG27wOS.jpg',
+      backdropUrl: 'https://image.tmdb.org/t/p/w1280/r08LxMJCbf1SiJIWeyH9aJmdqwC.jpg',
+      overview:
+        'A medida qué Spider-Man está en la cima de su carrera protegiendo la ciudad de Nueva York, una serie de crímenes inusuales lo arrastran a una red de misterios más grande de lo que jamás haya enfrentado.',
+      rating: 8.395,
+      edition: 'OK Video · externo',
+    },
+  ];
+  const embeds = new Map([
+    [1300968, { videoId: '16801363200722', note: '2 h 30 min · Idioma y versión sin confirmar.' }],
+    [
+      1423191,
+      {
+        videoId: '17168978545211',
+        note: '1 h 26 min · La fuente indica audio latino. Dura unos 8 minutos menos que la ficha y podría estar incompleta.',
+      },
+    ],
+    [969681, { videoId: '16459960289805', note: '2 h 25 min · La fuente indica audio latino.' }],
+  ]);
   const enabled = (p) => !read('muted', []).includes(p.id);
-  const isExternal = (m) => m.type === 'movie' && Number(m.id) === feature.id && enabled(external);
+  const isExternal = (m) => m.type === 'movie' && embeds.has(Number(m.id)) && enabled(external);
   const cards = direct.map(({ url, ...media }) => media);
   function movies() {
-    return [...(enabled(provider) ? cards : []), ...(enabled(external) ? [feature] : [])];
+    return [...(enabled(provider) ? cards : []), ...(enabled(external) ? features : [])];
   }
   function find(type, id) {
     if (type === 'movie') return movies().find((m) => m.id === Number(id));
@@ -481,16 +520,19 @@ const recentVod = (() => {
       ],
     };
   }
+  function externalNote(m) {
+    return isExternal(m) ? embeds.get(Number(m.id)).note : '';
+  }
   function embed(m) {
     if (!isExternal(m)) return;
     const frame = document.createElement('iframe');
-    frame.title = 'OK Video · ' + feature.title;
+    frame.title = 'OK Video · ' + find(m.type, m.id).title;
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
     frame.allow = 'fullscreen; autoplay; picture-in-picture';
     frame.allowFullscreen = true;
     frame.referrerPolicy = 'no-referrer';
-    frame.src = 'https://ok.ru/videoembed/16801363200722';
+    frame.src = 'https://ok.ru/videoembed/' + embeds.get(Number(m.id)).videoId;
     return frame;
   }
-  return { provider, external, enabled, isExternal, movies, find, load, embed };
+  return { provider, external, enabled, isExternal, externalNote, movies, find, load, embed };
 })();

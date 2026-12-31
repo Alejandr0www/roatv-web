@@ -598,7 +598,7 @@ function mountDetail(m, record) {
     const note = el(
       'small',
       'report',
-      'Reproductor externo · 2 h 30 min · Idioma y versión sin confirmar. El progreso se gestiona fuera de RoaTV.',
+      recentVod.externalNote(m) + ' El progreso se gestiona fuera de RoaTV.',
     );
     actions.before(option, note);
     actions.append(favorite(m));

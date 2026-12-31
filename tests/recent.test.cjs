@@ -50,3 +50,21 @@ test('El reproductor externo solo se abre para la ficha elegida y respeta Prefer
   assert.equal(catalog.embed(m), undefined);
   assert.equal(catalog.find('movie', m.id), undefined);
 });
+
+test('Cada opción externa usa su propio título, duración y reproductor, incluso desde el historial', () => {
+  const { catalog, muted } = setup();
+  const resident = { type: 'movie', id: '1423191', title: 'antigua' };
+  const spider = catalog.find('movie', 969681);
+  const wrong = { type: 'movie', id: 1003596 };
+  assert.match(catalog.externalNote(resident), /1 h 26 min.*incompleta/);
+  assert.match(catalog.externalNote(spider), /2 h 25 min/);
+  assert.match(catalog.embed(resident).title, /Resident Evil/);
+  assert.match(catalog.embed(spider).title, /Spider-Man/);
+  assert.notEqual(catalog.embed(spider).src, catalog.embed(resident).src);
+  assert.equal(catalog.embed(wrong), undefined);
+  assert.equal(catalog.externalNote(wrong), '');
+  assert.equal(catalog.embed({ ...resident, type: 'tv' }), undefined);
+  muted.push(catalog.external.id);
+  assert.equal(catalog.externalNote(spider), '');
+  assert.equal(catalog.embed(resident), undefined);
+});
